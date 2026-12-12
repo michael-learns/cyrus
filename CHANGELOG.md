@@ -7,6 +7,11 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - Slack chats can now pull the latest changes into a configured repository when asked. Four separate restrictions were blocking it: the repository folder was read-only to the chat session, the global Git settings file could not be read, SSH connections are refused inside the sandbox, and GitHub was not on the network allow-list. Repositories whose remote uses SSH are now reached over HTTPS using Cyrus's own GitHub credentials for the duration of the session — the repository's own settings are left untouched.
+- A custom Slack tool allow-list is now respected exactly as written. Previously, every connected MCP server was silently re-granted in full, so leaving a server out of the list — or narrowing it to a single tool — had no effect, and a Slack bot meant to be read-only could still reach implementation, GitHub and database tools.
+
+### Added
+
+- Self-hosted deployments can now set a house policy for Slack replies. A new `slackAppendPrompt` setting is added to the end of the Slack system prompt, so an operator running a client-facing bot can tell it what it may and may not say — for example to answer feature and how-to questions without revealing code or infrastructure — while still letting it read the configured repositories to work out an answer. Deployments that do not set it are unaffected.
 
 ### Added
 
@@ -21,6 +26,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Slack-started engineering work no longer stops before opening its pull request while a verification check is still running: the session now stays open for the background watcher, and Cyrus waits up to an hour (was 15 minutes) for background work to finish. ([#16](https://github.com/michael-learns/cyrus/pull/16))
 - Self-hosted Cyrus now loads configured SSH database connections immediately on startup instead of exposing them only after a later config-file reload.
 - PostgreSQL SSH database queries now return their SELECT output instead of being discarded by the transaction cleanup statement.
 - Slack-started engineering sessions now post when they are waiting on background work, stop orphaned background-only tasks from holding a completed session open indefinitely, and refresh GitHub authentication before reporting the final pull request.

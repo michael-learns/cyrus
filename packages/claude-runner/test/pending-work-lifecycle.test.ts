@@ -307,6 +307,46 @@ describe("ClaudeRunner pending-work lifecycle (CYPACK-1310)", () => {
 		await sessionPromise;
 	});
 
+	it("holds a session started from a structured turn open for an in-flight background task", async () => {
+		// Slack-delegated GitHub issue sessions start from a structured turn
+		// (transcript + images). They must use startStreamingTurn so a watcher
+		// on a queued verification run survives the end of the turn.
+		const BG_TASK = {
+			id: "task-verify",
+			type: "shell",
+			status: "running",
+			description: "Wait for the queued verify run",
+			command: "until grep -q '^EXIT=' /tmp/verify.log; do sleep 60; done",
+		};
+		const state = installMockQuery(mockQuery);
+		const runner = new ClaudeRunner(defaultConfig, false);
+
+		const firstResult = waitForMessageCount(runner, 2);
+		const completed = new Promise<void>((resolve) => {
+			runner.on("complete", () => resolve());
+		});
+		const sessionPromise = runner.startStreamingTurn([
+			{ type: "text", text: "implement the issue" },
+		]);
+		await vi.waitFor(() => {
+			expect(state.queryOptions).not.toBeNull();
+		});
+
+		await state.endTurnWithWork(
+			{ backgroundTasks: [BG_TASK] },
+			"Waiting for the check to finish.",
+		);
+		await firstResult;
+
+		expect(runner.isRunning()).toBe(true);
+		expect(runner.isStreaming()).toBe(true);
+
+		await state.endTurnWithWork({ backgroundTasks: [] }, "PR opened");
+		await completed;
+		expect(runner.isRunning()).toBe(false);
+		await sessionPromise;
+	});
+
 	it("bounds background-only pending work so a lost task cannot hold the session forever", async () => {
 		vi.useFakeTimers();
 		try {
