@@ -28,11 +28,8 @@ export const availableTools = [
 	"WebFetch",
 	"WebSearch",
 
-	// Task management
-	"TaskCreate",
-	"TaskUpdate",
-	"TaskGet",
-	"TaskList",
+	// Agent management
+	"ListAgents",
 
 	// Notebook tools
 	"NotebookEdit",
@@ -58,7 +55,6 @@ export const availableTools = [
 	// Monitoring and task lifecycle
 	"Monitor",
 	"RemoteTrigger",
-	"TaskOutput",
 	"TaskStop",
 
 	// Tool discovery
@@ -85,14 +81,10 @@ export const readOnlyTools: ToolName[] = [
 	"Read(**)",
 	"WebFetch",
 	"WebSearch",
-	"TaskCreate",
-	"TaskUpdate",
-	"TaskGet",
-	"TaskList",
+	"ListAgents",
 	"Task",
 	"Skill",
 	"Monitor",
-	"TaskOutput",
 	"ToolSearch",
 ];
 
