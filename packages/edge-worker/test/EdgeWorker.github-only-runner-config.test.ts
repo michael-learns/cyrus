@@ -38,7 +38,7 @@ describe("EdgeWorker GitHub-only runner configuration", () => {
 			discoverSkillNames: vi.fn().mockResolvedValue([]),
 			resolveClaudePluginSkills: vi
 				.fn()
-				.mockResolvedValue({ skillNames: [], pluginRoots: [] }),
+				.mockResolvedValue({ skillNames: [], pluginRoots: [], skillDirs: {} }),
 		};
 		worker.config = { githubMcpConfigs: [] };
 		worker.isWarmSessionsEnabled = vi.fn().mockReturnValue(false);

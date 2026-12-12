@@ -661,6 +661,52 @@ describe("ChatSessionHandler activity status lifecycle", () => {
 	});
 });
 
+describe("ChatSessionHandler plugin skill commands", () => {
+	it("sends the expanded message to the agent and keeps the raw one for the status", async () => {
+		const adapter: ChatPlatformAdapter<TestEvent> = new TestChatAdapter(
+			"skill-thread",
+		);
+		adapter.extractTaskInstructions = () => "/pstack:bro explain #2898";
+		const startActivityStatus = vi.fn().mockResolvedValue(undefined);
+		adapter.startActivityStatus = startActivityStatus;
+
+		const start = vi.fn().mockResolvedValue({ sessionId: "session-1" });
+		const handler = new ChatSessionHandler(adapter, {
+			cyrusHome: TEST_CYRUS_CHAT,
+			chatRepositoryProvider: createStaticProvider([]),
+			runnerConfigBuilder: createMockRunnerConfigBuilder(),
+			createRunner: vi.fn(
+				() =>
+					({
+						supportsStreamingInput: false,
+						start,
+						stop: vi.fn(),
+						isRunning: vi.fn().mockReturnValue(false),
+						isStreaming: vi.fn().mockReturnValue(false),
+						addStreamMessage: vi.fn(),
+						getMessages: vi.fn().mockReturnValue([]),
+					}) as any,
+			),
+			expandSkillCommands: async (text) => `${text}\n\n<invoked_skill/>`,
+			onWebhookStart: vi.fn(),
+			onWebhookEnd: vi.fn(),
+			onStateChange: vi.fn().mockResolvedValue(undefined),
+			onClaudeError: vi.fn(),
+		});
+		const event = { eventId: "skill-event", threadKey: "skill-thread" };
+
+		await handler.handleEvent(event);
+
+		expect(start).toHaveBeenCalledWith(
+			"/pstack:bro explain #2898\n\n<invoked_skill/>",
+		);
+		expect(startActivityStatus).toHaveBeenCalledWith(
+			event,
+			"/pstack:bro explain #2898",
+		);
+	});
+});
+
 describe("ChatSessionHandler processed acknowledgement", () => {
 	it("calls acknowledgeProcessed when the runner emits a result", async () => {
 		const adapter: ChatPlatformAdapter<TestEvent> = new TestChatAdapter(
