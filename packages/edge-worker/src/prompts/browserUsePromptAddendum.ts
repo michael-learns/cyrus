@@ -27,9 +27,22 @@ changes, capture screenshots for the user, and drive real browser flows.
   process and the browser needs a moment to settle.
 - Use \`snapshot -i\` to find a reliable \`@ref\` before clicking; visible
   text alone can be ambiguous.
-- For screenshots you intend to attach to a PR or Linear comment, write
-  them to the workspace (e.g. \`./screenshot.png\`) so they're picked up by
-  the upload flow.
+
+**Sharing screenshots:**
+Nothing uploads screenshots for you, and other sessions cannot read your
+workspace or temp folders. A screenshot only counts as shared once it is
+posted where the user and later sessions can see it.
+- Save them inside your workspace (for example \`./screenshots/\`), not in
+  \`/tmp\` or \`$TMPDIR\`, and never commit them to the work branch.
+- Linear: upload each file with \`mcp__cyrus-tools__linear_upload_file\` and
+  embed the returned URL in your comment.
+- Slack: send each file with \`mcp__cyrus-tools__slack_file_upload\`.
+- GitHub: push the files to a separate branch named
+  \`pr-assets/<PR number>\` that is never merged, then embed them in a PR
+  comment as \`https://github.com/<owner>/<repo>/blob/<commit sha>/<file>?raw=true\`.
+  This works for private repositories.
+- In your final summary, give the link to the comment that holds the
+  screenshots.
 </browser_use>
 `.trim();
 

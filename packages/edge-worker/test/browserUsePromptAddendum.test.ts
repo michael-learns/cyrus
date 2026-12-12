@@ -21,6 +21,17 @@ describe("browser-use prompt addendum", () => {
 		expect(BROWSER_USE_PROMPT_ADDENDUM).toMatch(/screenshot/i);
 	});
 
+	it("names the real upload route for each platform and no implicit upload flow", () => {
+		expect(BROWSER_USE_PROMPT_ADDENDUM).toContain(
+			"mcp__cyrus-tools__linear_upload_file",
+		);
+		expect(BROWSER_USE_PROMPT_ADDENDUM).toContain(
+			"mcp__cyrus-tools__slack_file_upload",
+		);
+		expect(BROWSER_USE_PROMPT_ADDENDUM).toContain("pr-assets/<PR number>");
+		expect(BROWSER_USE_PROMPT_ADDENDUM).not.toContain("upload flow");
+	});
+
 	it("returns the existing prompt unchanged when the env var is unset", () => {
 		expect(appendBrowserUseAddendum("You are Cyrus.")).toBe("You are Cyrus.");
 		expect(appendBrowserUseAddendum(undefined)).toBe("");
