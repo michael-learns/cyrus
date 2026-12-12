@@ -18,6 +18,7 @@ import type {
 import { createLogger, SensitiveToolMessageFilter } from "cyrus-core";
 import { AgentSessionManager } from "./AgentSessionManager.js";
 import type { ChatRepositoryProvider } from "./ChatRepositoryProvider.js";
+import { appendOperatorPolicyAddendum } from "./prompts/operatorPolicyPromptAddendum.js";
 import type { RunnerConfigBuilder } from "./RunnerConfigBuilder.js";
 
 /**
@@ -168,10 +169,22 @@ export interface ChatSessionHandlerDeps {
 	 * no custom files load (native MCP servers still run as usual).
 	 */
 	getPlatformMcpConfigOverrides?: () => readonly string[] | undefined;
+	/**
+	 * Live read of the operator policy appended to this platform's chat
+	 * system prompt (e.g. `config.slackAppendPrompt` for Slack). Applied
+	 * last so it takes precedence over the adapter's capability description.
+	 */
+	getOperatorPolicy?: () => string | undefined;
 	/** Live egress settings to merge into the mandatory chat sandbox. */
 	getSandboxSettings?: () => SandboxSettings | undefined;
 	/** Live CA bundle used by sandboxed chat subprocesses. */
 	getEgressCaCertPath?: () => string | undefined;
+	/**
+	 * Mint a short-lived GitHub token for the chat session. Chat sandboxes can
+	 * only reach github.com over HTTPS, so git needs a token rather than the
+	 * operator's SSH key.
+	 */
+	resolveGitHubToken?: () => Promise<string | undefined>;
 	/** Resolve managed skill plugins and scoped skill names for a chat session. */
 	resolveSkillsConfig?: (input: {
 		repository?: RepositoryConfig;
@@ -449,7 +462,7 @@ export class ChatSessionHandler<TEvent> {
 			}
 
 			// Build the system prompt
-			const systemPrompt = this.adapter.buildSystemPrompt(event);
+			const systemPrompt = this.buildSystemPromptWithPolicy(event);
 			// Make the verified platform event available while MCP callbacks are
 			// assembled; Slack-only tools must be gated before the runner connects.
 			this.enqueueReply(sessionId, event);
@@ -826,7 +839,7 @@ export class ChatSessionHandler<TEvent> {
 		resumeSessionId: string,
 		taskInstructions: string,
 	): Promise<void> {
-		const systemPrompt = this.adapter.buildSystemPrompt(event);
+		const systemPrompt = this.buildSystemPromptWithPolicy(event);
 		this.enqueueReply(sessionId, event);
 
 		const runnerConfig = await this.buildRunnerConfig(
@@ -1153,6 +1166,22 @@ export class ChatSessionHandler<TEvent> {
 	}
 
 	/**
+	 * Build the chat system prompt, appending the operator policy when one is
+	 * configured.
+	 *
+	 * The adapter's prompt describes every capability the runtime can offer.
+	 * An operator running a scoped bot needs to constrain what it says on top
+	 * of what tool permissions already constrain it from doing, so the policy
+	 * is appended last.
+	 */
+	private buildSystemPromptWithPolicy(event: TEvent): string {
+		return appendOperatorPolicyAddendum(
+			this.adapter.buildSystemPrompt(event),
+			this.deps.getOperatorPolicy?.(),
+		);
+	}
+
+	/**
 	 * Create an empty workspace directory for a chat thread.
 	 * Unlike repository-associated sessions, chat sessions use plain directories (not git worktrees).
 	 */
@@ -1202,6 +1231,17 @@ export class ChatSessionHandler<TEvent> {
 		const skillsConfig = this.deps.resolveSkillsConfig
 			? await this.deps.resolveSkillsConfig({ repository, repositoryPaths })
 			: {};
+		// A failure here must not sink the session: without a token git simply
+		// cannot reach github.com, which is no worse than before.
+		let githubToken: string | undefined;
+		try {
+			githubToken = await this.deps.resolveGitHubToken?.();
+		} catch (error) {
+			sessionLogger.warn(
+				"Failed to resolve a GitHub token for this chat session; git operations against github.com will not authenticate",
+				error instanceof Error ? error : new Error(String(error)),
+			);
+		}
 
 		return this.deps.runnerConfigBuilder.buildChatConfig({
 			workspacePath,
@@ -1217,6 +1257,7 @@ export class ChatSessionHandler<TEvent> {
 			platformMcpConfigOverrides: this.deps.getPlatformMcpConfigOverrides?.(),
 			sandboxSettings: this.deps.getSandboxSettings?.(),
 			egressCaCertPath: this.deps.getEgressCaCertPath?.(),
+			githubToken,
 			plugins: skillsConfig.plugins,
 			skills: skillsConfig.skills,
 			logger: sessionLogger,
