@@ -807,12 +807,15 @@ export class ClaudeRunner extends EventEmitter implements IAgentRunner {
 			logSandboxRequirementFailures(sandboxRequirements, this.logger);
 
 			const isDebugLogging = this.logger.getLevel() === LogLevel.DEBUG;
+			const model = this.config.model || "opus";
+			const fallbackModel = this.config.fallbackModel || "sonnet";
 
 			const queryOptions: Parameters<typeof query>[0] = {
 				prompt: promptForQuery,
 				options: {
-					model: this.config.model || "opus",
-					fallbackModel: this.config.fallbackModel || "sonnet",
+					model,
+					// The SDK rejects a fallback that equals the primary model.
+					...(fallbackModel !== model && { fallbackModel }),
 					abortController: this.abortController,
 					// Use Claude Code preset by default to maintain backward compatibility
 					// This can be overridden if systemPrompt is explicitly provided
