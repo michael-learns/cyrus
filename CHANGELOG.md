@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- With browser use on, sessions now post their screenshots where you and later sessions can find them (Linear, Slack, or a PR comment on GitHub) instead of leaving them in a local folder. ([#24](https://github.com/michael-learns/cyrus/pull/24))
 - Slack issue cards retain their linked titles, so Cyrus can identify the existing GitHub issue even when the body mentions a different ticket number. ([#20](https://github.com/michael-learns/cyrus/pull/20))
 - Cyrus keeps receiving requests when a GitHub connection stalls, and stalled Git operations now time out automatically. ([#19](https://github.com/michael-learns/cyrus/pull/19))
 - Slack chats and sessions now start when the configured fallback model matches the primary Claude model. ([#17](https://github.com/michael-learns/cyrus/pull/17))
