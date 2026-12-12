@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Linear and Slack sessions can use skills from Claude Code plugins installed on the host. List the plugins in `claudePluginSkills` in `config.json` (for example `["mattpocock-skills", "pstack"]`).
+
 ### Changed
 
 - Claude sessions can use Opus 5.5 with the updated Claude runtime. ([#18](https://github.com/michael-learns/cyrus/pull/18))

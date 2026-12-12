@@ -177,6 +177,11 @@ export interface ChatRunnerConfigInput {
 	 * these skills into its repository discovery layout.
 	 */
 	skills?: string[] | "all";
+	/**
+	 * Extra directories the chat session may read, both through the tool
+	 * permission layer and the OS sandbox (e.g. Claude plugin skill roots).
+	 */
+	extraReadableDirectories?: string[];
 	logger: ILogger;
 	onMessage: (message: SDKMessage) => void | Promise<void>;
 	onError: (error: Error) => void;
@@ -350,6 +355,7 @@ export class RunnerConfigBuilder {
 			// otherwise makes every git command fail with "Operation not
 			// permitted" before it does any work.
 			...globalGitConfigPaths(),
+			...(input.extraReadableDirectories ?? []),
 		];
 		const sandbox: SandboxSettings = {
 			...input.sandboxSettings,

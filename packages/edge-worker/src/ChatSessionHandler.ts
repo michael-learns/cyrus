@@ -189,7 +189,12 @@ export interface ChatSessionHandlerDeps {
 	resolveSkillsConfig?: (input: {
 		repository?: RepositoryConfig;
 		repositoryPaths: string[];
-	}) => Promise<{ plugins?: SdkPluginConfig[]; skills?: string[] | "all" }>;
+	}) => Promise<{
+		plugins?: SdkPluginConfig[];
+		skills?: string[] | "all";
+		/** Extra directories the session may read (e.g. plugin skill roots). */
+		readableDirectories?: string[];
+	}>;
 	onWebhookStart: () => void;
 	onWebhookEnd: () => void;
 	onStateChange: () => Promise<void>;
@@ -1260,6 +1265,7 @@ export class ChatSessionHandler<TEvent> {
 			githubToken,
 			plugins: skillsConfig.plugins,
 			skills: skillsConfig.skills,
+			extraReadableDirectories: skillsConfig.readableDirectories,
 			logger: sessionLogger,
 			onMessage: (message: SDKMessage) =>
 				this.handleAgentMessage(sessionId, message),

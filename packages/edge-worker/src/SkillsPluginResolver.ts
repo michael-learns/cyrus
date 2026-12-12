@@ -1,5 +1,6 @@
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import type { SdkPluginConfig } from "cyrus-claude-runner";
 import type { ILogger } from "cyrus-core";
 
@@ -33,6 +34,23 @@ interface SkillScope {
 }
 
 /**
+ * Skills exposed from the host's installed Claude Code plugins.
+ */
+export interface ClaudePluginSkills {
+	/** Plugin-qualified skill names (`plugin:skill`) for the SDK allow-list. */
+	skillNames: string[];
+	/** Install directories of the matched plugins, to grant read access to. */
+	pluginRoots: string[];
+}
+
+/** One entry of `<claude config dir>/plugins/installed_plugins.json`. */
+interface InstalledClaudePlugin {
+	scope?: string;
+	installPath?: string;
+	projectPath?: string;
+}
+
+/**
  * Resolves skills plugins for agent sessions.
  *
  * Two plugin sources are supported:
@@ -53,6 +71,9 @@ export class SkillsPluginResolver {
 	constructor(
 		private readonly cyrusHome: string,
 		private readonly logger: ILogger,
+		/** Claude Code's config directory; defaults like Claude Code itself. */
+		private readonly claudeConfigDir: string = process.env.CLAUDE_CONFIG_DIR ||
+			join(homedir(), ".claude"),
 	) {
 		this.internalPluginPath = join(this.cyrusHome, "cyrus-skills-plugin");
 		this.userPluginPath = join(this.cyrusHome, "user-skills-plugin");
@@ -348,6 +369,164 @@ export class SkillsPluginResolver {
 			"Analyze the issue description, labels, and any user comments to determine which workflow fits. " +
 			"Do NOT skip the verify-and-ship step if you made code changes — it ensures quality checks pass and a PR is created."
 		);
+	}
+
+	/**
+	 * Resolve the skills of the named Claude Code plugins installed on the host.
+	 *
+	 * Sessions already load the plugins enabled in the host's Claude settings,
+	 * but the explicit skill allow-list hides their skills. This reads Claude
+	 * Code's install record to find each named plugin (by `name` or
+	 * `name@marketplace`, user scope only) and lists its skills as
+	 * `plugin:skill`, the form the SDK expects for plugin-qualified skills.
+	 *
+	 * A skill is a directory holding a `SKILL.md`, found one level under the
+	 * plugin's `skills/` directory and under any extra paths its manifest's
+	 * `skills` field declares (a path may be a skill or a folder of skills).
+	 */
+	async resolveClaudePluginSkills(
+		pluginNames: readonly string[] | undefined,
+	): Promise<ClaudePluginSkills> {
+		const result: ClaudePluginSkills = { skillNames: [], pluginRoots: [] };
+		if (!pluginNames?.length) {
+			return result;
+		}
+
+		const installed = await this.readInstalledClaudePlugins();
+		for (const requested of pluginNames) {
+			const installPath = this.findInstallPath(installed, requested);
+			if (!installPath) {
+				this.logger.warn(
+					`claudePluginSkills: plugin "${requested}" is not installed for Claude Code at user scope; skipping`,
+				);
+				continue;
+			}
+
+			const manifest = await this.readClaudePluginManifest(installPath);
+			const pluginName =
+				typeof manifest.name === "string" && manifest.name
+					? manifest.name
+					: requested.split("@")[0]!;
+			const skillDirs = await this.findPluginSkillDirs(
+				installPath,
+				manifest.skills,
+			);
+			const names: string[] = [];
+			for (const dir of skillDirs) {
+				names.push(`${pluginName}:${await this.readSkillName(dir)}`);
+			}
+
+			result.pluginRoots.push(installPath);
+			result.skillNames.push(...names);
+			this.logger.debug(
+				`claudePluginSkills: exposing ${names.length} skills from ${pluginName} at ${installPath}`,
+			);
+		}
+
+		result.skillNames = [...new Set(result.skillNames)];
+		return result;
+	}
+
+	private async readInstalledClaudePlugins(): Promise<
+		Record<string, InstalledClaudePlugin[]>
+	> {
+		const path = join(
+			this.claudeConfigDir,
+			"plugins",
+			"installed_plugins.json",
+		);
+		try {
+			const parsed = JSON.parse(await readFile(path, "utf-8")) as {
+				plugins?: Record<string, InstalledClaudePlugin[]>;
+			};
+			return parsed.plugins ?? {};
+		} catch (error) {
+			this.logger.warn(
+				`claudePluginSkills: cannot read Claude Code's plugin record at ${path}`,
+				{ error: error instanceof Error ? error.message : String(error) },
+			);
+			return {};
+		}
+	}
+
+	/**
+	 * Match `requested` against install-record keys (`name@marketplace`).
+	 * Project-scoped installs belong to other projects and are ignored.
+	 */
+	private findInstallPath(
+		installed: Record<string, InstalledClaudePlugin[]>,
+		requested: string,
+	): string | undefined {
+		for (const [key, entries] of Object.entries(installed)) {
+			if (key !== requested && key.split("@")[0] !== requested) continue;
+			const entry = entries.find(
+				(e) => e.installPath && !e.projectPath && e.scope !== "project",
+			);
+			if (entry?.installPath) return entry.installPath;
+		}
+		return undefined;
+	}
+
+	/** Claude Code accepts the manifest at `.claude-plugin/plugin.json` or the root. */
+	private async readClaudePluginManifest(
+		installPath: string,
+	): Promise<{ name?: unknown; skills?: unknown }> {
+		for (const candidate of [
+			join(installPath, ".claude-plugin", "plugin.json"),
+			join(installPath, "plugin.json"),
+		]) {
+			try {
+				return JSON.parse(await readFile(candidate, "utf-8"));
+			} catch {
+				// Missing or unparseable — try the next location
+			}
+		}
+		return {};
+	}
+
+	private async findPluginSkillDirs(
+		installPath: string,
+		manifestSkills: unknown,
+	): Promise<string[]> {
+		const extraPaths = (
+			Array.isArray(manifestSkills) ? manifestSkills : [manifestSkills]
+		).filter((p): p is string => typeof p === "string");
+
+		const dirs: string[] = [];
+		for (const root of [
+			join(installPath, "skills"),
+			...extraPaths.map((p) => resolve(installPath, p)),
+		]) {
+			// Never follow a manifest path out of the plugin's own directory.
+			if (root !== installPath && !root.startsWith(`${installPath}/`)) {
+				continue;
+			}
+			if (await this.exists(join(root, "SKILL.md"))) {
+				dirs.push(root);
+				continue;
+			}
+			for (const entry of await this.readSkillDirEntries(root)) {
+				if (await this.exists(join(root, entry, "SKILL.md"))) {
+					dirs.push(join(root, entry));
+				}
+			}
+		}
+		return [...new Set(dirs)];
+	}
+
+	/** The skill's frontmatter `name`, else its directory name. */
+	private async readSkillName(skillDir: string): Promise<string> {
+		try {
+			const content = await readFile(join(skillDir, "SKILL.md"), "utf-8");
+			const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+			const name = frontmatter?.[1]
+				?.match(/^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m)?.[1]
+				?.trim();
+			if (name) return name;
+		} catch {
+			// Unreadable — fall back to the directory name
+		}
+		return basename(skillDir);
 	}
 
 	private async resolveInternalPlugin(): Promise<SdkPluginConfig | null> {

@@ -1293,14 +1293,22 @@ export class EdgeWorker extends EventEmitter {
 				resolveGitHubToken: () => this.resolveGitHubTokenValue(),
 				resolveSkillsConfig: async ({ repository, repositoryPaths }) => {
 					const plugins = await this.skillsPluginResolver.resolve();
-					const skills = await this.skillsPluginResolver.discoverSkillNames(
-						plugins,
-						{
+					const managedSkills =
+						await this.skillsPluginResolver.discoverSkillNames(plugins, {
 							repositoryId: repository?.id,
 							repoPaths: repositoryPaths,
-						},
-					);
-					return { plugins, skills };
+						});
+					const claudePluginSkills =
+						await this.skillsPluginResolver.resolveClaudePluginSkills(
+							this.config.claudePluginSkills,
+						);
+					return {
+						plugins,
+						skills: [
+							...new Set([...managedSkills, ...claudePluginSkills.skillNames]),
+						],
+						readableDirectories: claudePluginSkills.pluginRoots,
+					};
 				},
 				onWebhookStart: () => {
 					this.activeWebhookCount++;
@@ -9559,11 +9567,18 @@ ${input.userComment}
 			repositoryId: repository.id,
 			repoPaths: this.resolveSkillRepoPaths(repository, session),
 		};
-		const allowedSkillNames =
+		const managedSkillNames =
 			await this.skillsPluginResolver.discoverSkillNames(
 				plugins,
 				resolvedSkillContext,
 			);
+		const claudePluginSkills =
+			await this.skillsPluginResolver.resolveClaudePluginSkills(
+				this.config.claudePluginSkills,
+			);
+		const allowedSkillNames = [
+			...new Set([...managedSkillNames, ...claudePluginSkills.skillNames]),
+		];
 
 		const result = this.runnerConfigBuilder.buildIssueConfig({
 			session,
@@ -9571,7 +9586,12 @@ ${input.userComment}
 			sessionId,
 			systemPrompt,
 			allowedTools,
-			allowedDirectories,
+			// Plugin skills open their own reference files, which live under
+			// ~/.claude — otherwise blocked by the home-directory read guard.
+			allowedDirectories: [
+				...allowedDirectories,
+				...claudePluginSkills.pluginRoots,
+			],
 			disallowedTools,
 			resumeSessionId,
 			labels,

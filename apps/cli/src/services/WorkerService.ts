@@ -207,6 +207,7 @@ export class WorkerService {
 			githubAllowedTools: edgeConfig.githubAllowedTools,
 			slackMcpConfigs: edgeConfig.slackMcpConfigs,
 			slackAppendPrompt: edgeConfig.slackAppendPrompt,
+			claudePluginSkills: edgeConfig.claudePluginSkills,
 			linearMcpConfigs: edgeConfig.linearMcpConfigs,
 			githubMcpConfigs: edgeConfig.githubMcpConfigs,
 			databaseConnections: edgeConfig.databaseConnections,
