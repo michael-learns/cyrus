@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Claude sessions can use Opus 5.5 with the updated Claude runtime. ([#18](https://github.com/michael-learns/cyrus/pull/18))
+
 ### Fixed
 
 - Slack chats and sessions now start when the configured fallback model matches the primary Claude model. ([#17](https://github.com/michael-learns/cyrus/pull/17))
