@@ -10,10 +10,17 @@ import {
 } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitService } from "../src/GitService.js";
+import { runGitNetworkCommand } from "../src/git-network-command.js";
 
 vi.mock("node:child_process", () => ({
 	execSync: vi.fn(),
 	spawn: vi.fn(),
+}));
+
+vi.mock("../src/git-network-command.js", () => ({
+	runGitNetworkCommand: vi.fn(async (args: string[]) =>
+		args[0] === "ls-remote" ? "abc123\trefs/heads/main\n" : "",
+	),
 }));
 
 vi.mock("node:fs", () => ({
@@ -89,6 +96,9 @@ describe("GitService", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.mocked(runGitNetworkCommand).mockImplementation(async (args) =>
+			args[0] === "ls-remote" ? "abc123\trefs/heads/main\n" : "",
+		);
 		delete process.env.CYRUS_WORKTREES_DIR;
 		delete process.env.SECRET_TOKEN;
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -1871,6 +1881,7 @@ describe("GitService", () => {
 		});
 
 		it("falls back to parent when blocking branch does not exist", async () => {
+			vi.mocked(runGitNetworkCommand).mockResolvedValue("");
 			const blockingIssue = {
 				identifier: "ENG-95",
 				title: "Blocking issue",
