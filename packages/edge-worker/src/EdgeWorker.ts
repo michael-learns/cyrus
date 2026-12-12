@@ -2715,8 +2715,11 @@ export class EdgeWorker extends EventEmitter {
 		try {
 			if (startedTurn) {
 				await startedTurn;
-			} else if (initialTurn && runner.startTurn) {
-				await runner.startTurn([
+			} else if (
+				initialTurn &&
+				(runner.startStreamingTurn || runner.startTurn)
+			) {
+				await this.startStructuredTurn(runner, [
 					{ type: "text", text: prompt },
 					...initialTurn,
 				]);
@@ -2814,6 +2817,26 @@ export class EdgeWorker extends EventEmitter {
 			);
 		}
 		await this.savePersistedState();
+	}
+
+	/**
+	 * Start a session from a structured first turn. Prefer streaming input:
+	 * a one-shot turn closes the CLI's stdin right away, so the runner cannot
+	 * hold the session open for a background task or scheduled wakeup that the
+	 * turn leaves running (for example a watcher on a queued `make verify`),
+	 * and the CLI kills that work when the turn ends.
+	 */
+	private startStructuredTurn(
+		runner: IAgentRunner,
+		turn: AgentTurn,
+	): Promise<unknown> {
+		if (runner.supportsStreamingInput && runner.startStreamingTurn) {
+			return runner.startStreamingTurn(turn);
+		}
+		if (!runner.startTurn) {
+			throw new Error("Runner cannot accept a structured turn");
+		}
+		return runner.startTurn(turn);
 	}
 
 	private launchGitHubIssueWorkItem(
@@ -8791,7 +8814,7 @@ ${paths.join("\n")}
 					this.runnerResumeSessionId(session, "claude"),
 				);
 				if (
-					!resumedRunner.startTurn ||
+					!(resumedRunner.startStreamingTurn || resumedRunner.startTurn) ||
 					(images.length > 0 && !resumedRunner.allowLocalImageDirectory)
 				)
 					throw new Error(
@@ -8804,7 +8827,10 @@ ${paths.join("\n")}
 				if (images.length)
 					imageDirectoryLease =
 						resumedRunner.allowLocalImageDirectory!(canonicalCapture);
-				const startedTurn = resumedRunner.startTurn(capturedTurn);
+				const startedTurn = this.startStructuredTurn(
+					resumedRunner,
+					capturedTurn,
+				);
 				captureRetained = true;
 				void this.runGitHubIssueWorkItem(
 					workItem,

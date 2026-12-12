@@ -412,6 +412,45 @@ Never copy connection IDs, SQL text, raw rows, or sensitive database values into
 		]);
 	});
 
+	it("starts the initial child turn in streaming mode so pending background work can hold the session open", async () => {
+		worker.runGitHubIssueWorkItem = EdgeWorker.prototype.runGitHubIssueWorkItem;
+		runner.supportsStreamingInput = true;
+		runner.startStreamingTurn = vi.fn().mockResolvedValue(undefined);
+		runner.startTurn = vi.fn().mockResolvedValue(undefined);
+		worker.findGitHubIssuePullRequests = vi
+			.fn()
+			.mockResolvedValue(["https://github.com/cyrusagents/cyrus/pull/18"]);
+		worker.gitHubCommentService = { postIssueComment: vi.fn() };
+		worker.finishSlackWorkItem = vi.fn().mockResolvedValue(undefined);
+		worker.slackEngineeringOrchestrator = { setStatus: vi.fn() };
+		const workItem = {
+			workItemId: "work-item-17",
+			sessionId: "github-issue-work-item-17",
+			repository,
+			repositoryFullName: "cyrusagents/cyrus",
+			issueNumber: 17,
+			prUrls: [],
+			runnerType: "claude",
+			issue: { id: "42", identifier: "GH-cyrus-17", title: "Fix" },
+			status: "starting",
+		};
+		worker.gitHubIssueWorkItemSessions.set(workItem.workItemId, workItem);
+
+		await worker.runGitHubIssueWorkItem(
+			workItem,
+			runner,
+			"implement issue 17",
+			"token",
+			[{ type: "text", text: "authoritative full Slack transcript" }],
+		);
+
+		expect(runner.startStreamingTurn).toHaveBeenCalledWith([
+			{ type: "text", text: "implement issue 17" },
+			{ type: "text", text: "authoritative full Slack transcript" },
+		]);
+		expect(runner.startTurn).not.toHaveBeenCalled();
+	});
+
 	it("rejects a second target set while a session for the same issue is live", async () => {
 		await worker.startGitHubIssueWorkItem(
 			{
