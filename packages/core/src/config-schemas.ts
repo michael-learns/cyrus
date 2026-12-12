@@ -543,6 +543,16 @@ export const EdgeConfigSchema = z.object({
 	claudePluginSkills: z.array(z.string()).optional(),
 
 	/**
+	 * Extra directories every Linear, GitHub and Slack session may read, on top
+	 * of its worktree and repositories (e.g. `["~/.claude/scripts"]`).
+	 *
+	 * Sessions are otherwise blocked from reading the home directory. Use this
+	 * for host scripts or shared checkouts a session needs to read or run.
+	 * Read access only; `~/` is expanded. Omitted or empty: nothing extra.
+	 */
+	additionalReadableDirectories: z.array(z.string()).optional(),
+
+	/**
 	 * Filesystem paths to custom-integration MCP config JSON files for
 	 * Linear-triggered agent sessions. NOT a blanket override — this list
 	 * is only consulted when the routed repo does NOT have its own
