@@ -4,12 +4,17 @@ This changelog documents internal development changes, refactors, tooling update
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the Claude Agent SDK and its tool catalog for Claude Code 2.1.280. Refreshed Fastify and Express directly and pinned patched fast-uri, Hono, and qs versions because their upstream dependency ranges still resolved vulnerable releases. ([#18](https://github.com/michael-learns/cyrus/pull/18))
+
 ### Added
 
 - Added typed GitHub `issues` webhook intake for issue creation and lifecycle updates, including setup support for subscribing Cyrus GitHub Apps to the event. ([#1](https://github.com/michael-learns/cyrus/pull/1))
 
 ### Fixed
 
+- Omit the Agent SDK fallback option when it matches the primary model, avoiding an immediate session startup error with a pinned model. ([#17](https://github.com/michael-learns/cyrus/pull/17))
 - Updated the synthetic Slack F1 backend to accept the same URL-encoded external-upload requests used by the production Slack transport.
 
 ## [0.2.68] - 2026-08-05

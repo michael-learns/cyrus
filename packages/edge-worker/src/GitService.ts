@@ -18,6 +18,7 @@ import type {
 	Workspace,
 } from "cyrus-core";
 import { createLogger, getDefaultWorktreesDir, type ILogger } from "cyrus-core";
+import { runGitNetworkCommand } from "./git-network-command.js";
 import { WorktreeIncludeService } from "./WorktreeIncludeService.js";
 
 export interface CreateGitWorktreeOptions {
@@ -236,16 +237,17 @@ export class GitService {
 		} catch {
 			// Branch doesn't exist locally, check remote
 			try {
-				const remoteOutput = execSync(
-					`git ls-remote --heads origin "${branchName}"`,
-					{
-						cwd: repoPath,
-						stdio: "pipe",
-					},
+				const remoteOutput = await runGitNetworkCommand(
+					["ls-remote", "--heads", "origin", branchName],
+					repoPath,
 				);
 				// Check if output is non-empty (branch actually exists on remote)
-				return remoteOutput && remoteOutput.toString().trim().length > 0;
-			} catch {
+				return remoteOutput.trim().length > 0;
+			} catch (error) {
+				this.logger.warn(
+					"Remote branch check failed:",
+					(error as Error).message,
+				);
 				return false;
 			}
 		}
@@ -830,10 +832,11 @@ export class GitService {
 			this.logger.debug("Fetching latest changes from remote...");
 			let hasRemote = true;
 			try {
-				execSync("git fetch origin", {
-					cwd: repository.repositoryPath,
-					stdio: "pipe",
-				});
+				await runGitNetworkCommand(
+					["fetch", "origin"],
+					repository.repositoryPath,
+					120_000,
+				);
 			} catch (e) {
 				this.logger.warn(
 					"Warning: git fetch failed, proceeding with local branch:",
@@ -849,25 +852,25 @@ export class GitService {
 					// Check if the base branch exists remotely
 					let useRemoteBranch = false;
 					try {
-						const remoteOutput = execSync(
-							`git ls-remote --heads origin "${baseBranch}"`,
-							{
-								cwd: repository.repositoryPath,
-								stdio: "pipe",
-							},
+						const remoteOutput = await runGitNetworkCommand(
+							["ls-remote", "--heads", "origin", baseBranch],
+							repository.repositoryPath,
 						);
 						// Check if output is non-empty (branch actually exists on remote)
-						useRemoteBranch =
-							remoteOutput && remoteOutput.toString().trim().length > 0;
+						useRemoteBranch = remoteOutput.trim().length > 0;
 						if (!useRemoteBranch) {
 							this.logger.info(
 								`Base branch '${baseBranch}' not found on remote, checking locally...`,
 							);
 						}
-					} catch {
-						// Base branch doesn't exist remotely, use local or fall back to default
+					} catch (error) {
+						this.logger.warn(
+							"Remote base branch check failed:",
+							(error as Error).message,
+						);
+						// Use local or fall back to default after a remote failure
 						this.logger.info(
-							`Base branch '${baseBranch}' not found on remote, checking locally...`,
+							`Checking local base branch '${baseBranch}' after remote check failure...`,
 						);
 					}
 

@@ -21,10 +21,7 @@ describe("config", () => {
 				"Task",
 				"WebFetch",
 				"WebSearch",
-				"TaskCreate",
-				"TaskUpdate",
-				"TaskGet",
-				"TaskList",
+				"ListAgents",
 				"NotebookEdit",
 				"Skill",
 				"SendMessage",
@@ -37,14 +34,13 @@ describe("config", () => {
 				"ScheduleWakeup",
 				"Monitor",
 				"RemoteTrigger",
-				"TaskOutput",
 				"TaskStop",
 				"ToolSearch",
 				"DesignSync",
 				"Workflow",
 				"ReportFindings",
 			]);
-			expect(availableTools).toHaveLength(29);
+			expect(availableTools).toHaveLength(25);
 		});
 
 		it("should define read-only tools", () => {
@@ -52,17 +48,13 @@ describe("config", () => {
 				"Read(**)",
 				"WebFetch",
 				"WebSearch",
-				"TaskCreate",
-				"TaskUpdate",
-				"TaskGet",
-				"TaskList",
+				"ListAgents",
 				"Task",
 				"Skill",
 				"Monitor",
-				"TaskOutput",
 				"ToolSearch",
 			]);
-			expect(readOnlyTools).toHaveLength(12);
+			expect(readOnlyTools).toHaveLength(8);
 		});
 
 		it("should define write tools", () => {
@@ -126,7 +118,7 @@ describe("config", () => {
 			expect(tools).toContain("Task");
 			expect(tools).toContain("WebFetch");
 			expect(tools).toContain("WebSearch");
-			expect(tools).toContain("TaskCreate");
+			expect(tools).toContain("ListAgents");
 			expect(tools).toContain("NotebookEdit");
 			expect(tools).toContain("Skill");
 			expect(tools).toContain("ReportFindings");
@@ -145,7 +137,7 @@ describe("config", () => {
 			expect(tools).toContain("Task");
 			expect(tools).toContain("WebFetch");
 			expect(tools).toContain("WebSearch");
-			expect(tools).toContain("TaskCreate"); // For task tracking
+			expect(tools).toContain("ListAgents"); // For agent tracking
 			expect(tools).toContain("Skill"); // For Skills functionality
 
 			// Should NOT include file editing tools
@@ -173,7 +165,7 @@ describe("config", () => {
 
 			// Can delegate and track tasks
 			expect(coordinatorTools).toContain("Task");
-			expect(coordinatorTools).toContain("TaskCreate");
+			expect(coordinatorTools).toContain("ListAgents");
 
 			// Can use Skills
 			expect(coordinatorTools).toContain("Skill");
