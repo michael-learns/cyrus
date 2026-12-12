@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Slack issue cards retain their linked titles, so Cyrus can identify the existing GitHub issue even when the body mentions a different ticket number. ([#20](https://github.com/michael-learns/cyrus/pull/20))
 - Cyrus keeps receiving requests when a GitHub connection stalls, and stalled Git operations now time out automatically. ([#19](https://github.com/michael-learns/cyrus/pull/19))
 - Slack chats and sessions now start when the configured fallback model matches the primary Claude model. ([#17](https://github.com/michael-learns/cyrus/pull/17))
 - Slack chats can now pull the latest changes into a configured repository when asked. Four separate restrictions were blocking it: the repository folder was read-only to the chat session, the global Git settings file could not be read, SSH connections are refused inside the sandbox, and GitHub was not on the network allow-list. Repositories whose remote uses SSH are now reached over HTTPS using Cyrus's own GitHub credentials for the duration of the session — the repository's own settings are left untouched.

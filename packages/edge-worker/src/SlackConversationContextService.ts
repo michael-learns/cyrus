@@ -305,7 +305,14 @@ function collectLinks(
 	token: string,
 ): SlackConversationLink[] {
 	const links: SlackConversationLink[] = [];
-	for (const match of text.matchAll(/<(https?:\/\/[^>|]+)(?:\|([^>]+))?>/g)) {
+	// GitHub issue cards can embed the URL in title mrkdwn without title_link.
+	const linkedText = [
+		text,
+		...(attachments ?? []).map((item) => item.title || ""),
+	].join("\n");
+	for (const match of linkedText.matchAll(
+		/<(https?:\/\/[^>|]+)(?:\|([^>]+))?>/g,
+	)) {
 		const url = match[1];
 		if (url && !isPrivateSlackFileUrl(url)) {
 			links.push({
@@ -416,11 +423,16 @@ function ordinaryAttachmentContent(
 					),
 				}),
 				text: redact(
-					attachment.text ||
-						flattenBlocks(attachment.blocks) ||
-						fromMessageBlocks ||
-						attachment.fallback ||
-						"",
+					[
+						attachment.title,
+						attachment.text ||
+							flattenBlocks(attachment.blocks) ||
+							fromMessageBlocks ||
+							attachment.fallback ||
+							"",
+					]
+						.filter(Boolean)
+						.join("\n"),
 					token,
 				),
 			};
