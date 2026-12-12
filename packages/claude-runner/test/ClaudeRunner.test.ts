@@ -103,6 +103,33 @@ describe("ClaudeRunner", () => {
 	});
 
 	describe("start()", () => {
+		it("omits a fallback model when it matches the primary model", async () => {
+			const pinnedRunner = new ClaudeRunner({
+				...defaultConfig,
+				model: "claude-opus-5-5",
+				fallbackModel: "claude-opus-5-5",
+			});
+			mockQuery.mockImplementation(async function* () {
+				yield {
+					type: "assistant",
+					message: { content: [{ type: "text", text: "Done" }] },
+					parent_tool_use_id: null,
+					session_id: "test-session",
+				} as any;
+			});
+
+			await pinnedRunner.start("test");
+
+			expect(mockQuery).toHaveBeenCalledWith(
+				expect.objectContaining({
+					options: expect.objectContaining({ model: "claude-opus-5-5" }),
+				}),
+			);
+			expect(mockQuery.mock.calls[0][0].options).not.toHaveProperty(
+				"fallbackModel",
+			);
+		});
+
 		it("should start Claude session with basic prompt", async () => {
 			// Mock successful query
 			const mockMessages: SDKMessage[] = [
