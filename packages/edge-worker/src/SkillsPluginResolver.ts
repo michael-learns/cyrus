@@ -41,7 +41,16 @@ export interface ClaudePluginSkills {
 	skillNames: string[];
 	/** Install directories of the matched plugins, to grant read access to. */
 	pluginRoots: string[];
+	/** Each exposed skill's directory, keyed by its `plugin:skill` name. */
+	skillDirs: Record<string, string>;
 }
+
+/**
+ * A `/plugin:skill` token at the start of the text or after whitespace,
+ * ending at whitespace, end of text or closing punctuation.
+ */
+const SKILL_COMMAND_PATTERN =
+	/(?<=^|\s)\/([A-Za-z0-9][\w.-]*:[\w.-]*[\w])(?=$|[\s.,!?;:)\]])/g;
 
 /** One entry of `<claude config dir>/plugins/installed_plugins.json`. */
 interface InstalledClaudePlugin {
@@ -387,7 +396,11 @@ export class SkillsPluginResolver {
 	async resolveClaudePluginSkills(
 		pluginNames: readonly string[] | undefined,
 	): Promise<ClaudePluginSkills> {
-		const result: ClaudePluginSkills = { skillNames: [], pluginRoots: [] };
+		const result: ClaudePluginSkills = {
+			skillNames: [],
+			pluginRoots: [],
+			skillDirs: {},
+		};
 		if (!pluginNames?.length) {
 			return result;
 		}
@@ -413,7 +426,9 @@ export class SkillsPluginResolver {
 			);
 			const names: string[] = [];
 			for (const dir of skillDirs) {
-				names.push(`${pluginName}:${await this.readSkillName(dir)}`);
+				const name = `${pluginName}:${await this.readSkillName(dir)}`;
+				names.push(name);
+				result.skillDirs[name] ??= dir;
 			}
 
 			result.pluginRoots.push(installPath);
@@ -425,6 +440,61 @@ export class SkillsPluginResolver {
 
 		result.skillNames = [...new Set(result.skillNames)];
 		return result;
+	}
+
+	/**
+	 * Expand `/plugin:skill` commands in a user's message, the way Claude Code
+	 * does when a person types one at its prompt.
+	 *
+	 * Inside a Cyrus session the message reaches the agent as text, so a typed
+	 * command does nothing by itself, and a skill marked
+	 * `disable-model-invocation: true` cannot be started with the Skill tool at
+	 * all. For each command naming a skill exposed through `claudePluginSkills`,
+	 * this appends the skill's instructions to the message. Text without such a
+	 * command is returned unchanged.
+	 */
+	async expandPluginSkillCommands(
+		text: string,
+		pluginNames: readonly string[] | undefined,
+	): Promise<string> {
+		if (!text || !pluginNames?.length || !text.includes(":")) return text;
+
+		const requested = [
+			...new Set([...text.matchAll(SKILL_COMMAND_PATTERN)].map((m) => m[1]!)),
+		];
+		if (requested.length === 0) return text;
+
+		const { skillDirs } = await this.resolveClaudePluginSkills(pluginNames);
+		const blocks: string[] = [];
+		for (const name of requested) {
+			const dir = skillDirs[name];
+			if (!dir) continue;
+			let content: string;
+			try {
+				content = await readFile(join(dir, "SKILL.md"), "utf-8");
+			} catch (error) {
+				this.logger.warn(
+					`claudePluginSkills: cannot read skill ${name} at ${dir}`,
+					{ error: error instanceof Error ? error.message : String(error) },
+				);
+				continue;
+			}
+			const body = content
+				.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
+				.trim();
+			blocks.push(
+				[
+					`<invoked_skill name="${name}">`,
+					`The user invoked the skill /${name} in the message above. Follow these instructions for that request. Paths in them are relative to the skill's directory: ${dir}`,
+					"",
+					body,
+					"</invoked_skill>",
+				].join("\n"),
+			);
+			this.logger.info(`claudePluginSkills: expanded /${name} for the session`);
+		}
+
+		return blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
 	}
 
 	private async readInstalledClaudePlugins(): Promise<

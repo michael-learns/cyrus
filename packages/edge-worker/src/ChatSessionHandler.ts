@@ -185,6 +185,11 @@ export interface ChatSessionHandlerDeps {
 	 * operator's SSH key.
 	 */
 	resolveGitHubToken?: () => Promise<string | undefined>;
+	/**
+	 * Expand `/plugin:skill` commands in the user's message into the skill's
+	 * instructions before it reaches the agent. Omitted: messages pass as-is.
+	 */
+	expandSkillCommands?: (text: string) => Promise<string>;
 	/** Resolve managed skill plugins and scoped skill names for a chat session. */
 	resolveSkillsConfig?: (input: {
 		repository?: RepositoryConfig;
@@ -327,6 +332,11 @@ export class ChatSessionHandler<TEvent> {
 			});
 
 			const taskInstructions = this.adapter.extractTaskInstructions(event);
+			// What the agent receives: the message with any `/plugin:skill`
+			// command expanded. The activity status keeps the raw message.
+			const promptText = this.deps.expandSkillCommands
+				? await this.deps.expandSkillCommands(taskInstructions)
+				: taskInstructions;
 			const threadKey = this.adapter.getThreadKey(event);
 
 			// Check if there's already an active session for this thread
@@ -353,7 +363,7 @@ export class ChatSessionHandler<TEvent> {
 							await this.withThreadCatchupInput(
 								existingSession,
 								event,
-								taskInstructions,
+								promptText,
 							),
 						);
 					} else {
@@ -390,7 +400,7 @@ export class ChatSessionHandler<TEvent> {
 								existingSession,
 								existingSessionId,
 								resumeSessionId,
-								taskInstructions,
+								promptText,
 							);
 						} catch (error) {
 							await this.clearActivityStatus(event);
@@ -492,7 +502,7 @@ export class ChatSessionHandler<TEvent> {
 			const runnerInput = await this.withThreadInput(
 				session,
 				event,
-				taskInstructions,
+				promptText,
 			);
 
 			this.logger.info(

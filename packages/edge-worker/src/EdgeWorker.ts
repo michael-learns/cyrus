@@ -1294,6 +1294,7 @@ export class EdgeWorker extends EventEmitter {
 				getSandboxSettings: () => this.sdkSandboxSettings ?? undefined,
 				getEgressCaCertPath: () => this.egressCaCertPath ?? undefined,
 				resolveGitHubToken: () => this.resolveGitHubTokenValue(),
+				expandSkillCommands: (text) => this.expandPluginSkillCommands(text),
 				resolveSkillsConfig: async ({ repository, repositoryPaths }) => {
 					const plugins = await this.skillsPluginResolver.resolve();
 					const managedSkills =
@@ -2543,7 +2544,7 @@ export class EdgeWorker extends EventEmitter {
 				410,
 			);
 		}
-		const prompt = `<github_issue_comment>\n<author>${request.author}</author>\n${request.url ? `<url>${request.url}</url>\n` : ""}<content>\n${request.body}\n</content>\n</github_issue_comment>`;
+		const prompt = `<github_issue_comment>\n<author>${request.author}</author>\n${request.url ? `<url>${request.url}</url>\n` : ""}<content>\n${await this.expandPluginSkillCommands(request.body)}\n</content>\n</github_issue_comment>`;
 		const existingRunner = session.agentRunner;
 		if (
 			existingRunner?.isRunning() &&
@@ -3601,7 +3602,9 @@ Never copy connection IDs, SQL text, raw rows, or sensitive database values into
 
 			// Start the session and handle completion
 			try {
-				const sessionInfo = await runner.start(taskInstructions);
+				const sessionInfo = await runner.start(
+					await this.expandPluginSkillCommands(taskInstructions),
+				);
 				this.logger.info(`GitHub session started: ${sessionInfo.sessionId}`);
 
 				// When session completes, post the reply back to GitHub
@@ -4290,7 +4293,9 @@ ${taskSection}`;
 
 			// Start the session and handle completion
 			try {
-				const sessionInfo = await runner.start(taskInstructions);
+				const sessionInfo = await runner.start(
+					await this.expandPluginSkillCommands(taskInstructions),
+				);
 				this.logger.info(`GitLab session started: ${sessionInfo.sessionId}`);
 
 				// When session completes, post the reply back to GitLab
@@ -6544,7 +6549,8 @@ ${taskSection}`;
 				fullIssue,
 				repositories,
 				repository: primaryRepo,
-				userComment: commentBody || "", // Empty for delegation, present for mentions
+				// Empty for delegation, present for mentions
+				userComment: await this.expandPluginSkillCommands(commentBody || ""),
 				attachmentManifest: attachmentResult.manifest,
 				guidance: guidance || undefined,
 				agentSession,
@@ -10177,6 +10183,26 @@ ${input.userComment}
 	 * @param logContext Context string for logging (e.g., "prompted webhook", "parent resume")
 	 * @returns true if message was added to stream, false if session was resumed
 	 */
+	/**
+	 * Expand `/plugin:skill` commands in a user's own message into the skill's
+	 * instructions (see `SkillsPluginResolver.expandPluginSkillCommands`).
+	 * Never fails: on any error the message goes through unchanged.
+	 */
+	private async expandPluginSkillCommands(text: string): Promise<string> {
+		if (!this.config?.claudePluginSkills?.length) return text;
+		try {
+			return await this.skillsPluginResolver.expandPluginSkillCommands(
+				text,
+				this.config.claudePluginSkills,
+			);
+		} catch (error) {
+			this.logger.warn("Could not expand plugin skill commands", {
+				error: error instanceof Error ? error.message : String(error),
+			});
+			return text;
+		}
+	}
+
 	private async handlePromptWithStreamingCheck(
 		session: CyrusAgentSession,
 		repository: RepositoryConfig,
@@ -10193,6 +10219,7 @@ ${input.userComment}
 	): Promise<boolean> {
 		const log = this.logger.withContext({ sessionId });
 		const existingRunner = session.agentRunner;
+		promptBody = await this.expandPluginSkillCommands(promptBody);
 
 		// Handle running case - add message to existing stream (if supported)
 		if (
