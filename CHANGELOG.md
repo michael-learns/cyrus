@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Slack-started engineering work no longer stops before opening its pull request while a verification check is still running: the session now stays open for the background watcher, and Cyrus waits up to an hour (was 15 minutes) for background work to finish.
 - Self-hosted Cyrus now loads configured SSH database connections immediately on startup instead of exposing them only after a later config-file reload.
 - PostgreSQL SSH database queries now return their SELECT output instead of being discarded by the transaction cleanup statement.
 - Slack-started engineering sessions now post when they are waiting on background work, stop orphaned background-only tasks from holding a completed session open indefinitely, and refresh GitHub authentication before reporting the final pull request.

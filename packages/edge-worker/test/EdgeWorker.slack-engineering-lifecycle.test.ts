@@ -1725,7 +1725,10 @@ Readable files:
 
 		await worker.promptSlackEngineering("parent", "untrusted summary");
 
-		const content = startWithPrompt.mock.calls[0]?.[2];
+		// The resumed turn starts in streaming mode (4th arg), not one-shot
+		// (3rd arg), so pending background work can hold the session open.
+		expect(startWithPrompt.mock.calls[0]?.[2]).toBeUndefined();
+		const content = startWithPrompt.mock.calls[0]?.[3];
 		expect(content?.map((part: { type: string }) => part.type)).toEqual([
 			"text",
 			"image",
