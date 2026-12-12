@@ -529,6 +529,20 @@ export const EdgeConfigSchema = z.object({
 	slackAppendPrompt: z.string().optional(),
 
 	/**
+	 * Claude Code plugins whose skills Cyrus sessions may use, by plugin name
+	 * (e.g. `["pstack", "mattpocock-skills"]`) or `name@marketplace`.
+	 *
+	 * Sessions load the plugins enabled in the host's `~/.claude/settings.json`,
+	 * but Cyrus passes the SDK an explicit skill allow-list, which hides those
+	 * plugins' skills. Each listed plugin must be installed and enabled for
+	 * Claude Code on the host; its skills are then added to the allow-list
+	 * (as `plugin:skill`) and its install directory is made readable so the
+	 * skills can open their own reference files. Omitted or empty: no plugin
+	 * skills are exposed.
+	 */
+	claudePluginSkills: z.array(z.string()).optional(),
+
+	/**
 	 * Filesystem paths to custom-integration MCP config JSON files for
 	 * Linear-triggered agent sessions. NOT a blanket override — this list
 	 * is only consulted when the routed repo does NOT have its own

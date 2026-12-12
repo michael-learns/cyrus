@@ -757,6 +757,12 @@
 		"slackAppendPrompt": {
 			"type": "string"
 		},
+		"claudePluginSkills": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
 		"linearMcpConfigs": {
 			"type": "array",
 			"items": {

@@ -246,6 +246,8 @@ export class ConfigManager extends EventEmitter {
 					parsedConfig.slackMcpConfigs || this.config.slackMcpConfigs,
 				slackAppendPrompt:
 					parsedConfig.slackAppendPrompt || this.config.slackAppendPrompt,
+				// An allowlist: removing it from config.json must revoke it.
+				claudePluginSkills: parsedConfig.claudePluginSkills,
 				linearMcpConfigs:
 					parsedConfig.linearMcpConfigs || this.config.linearMcpConfigs,
 				githubMcpConfigs:
@@ -373,6 +375,7 @@ export class ConfigManager extends EventEmitter {
 			"githubAllowedTools",
 			"slackMcpConfigs",
 			"slackAppendPrompt",
+			"claudePluginSkills",
 			"linearMcpConfigs",
 			"githubMcpConfigs",
 			"databaseConnections",
