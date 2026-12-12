@@ -120,7 +120,9 @@ const SUPPORTED_LOCAL_IMAGE_MEDIA_TYPES = new Set([
 	"image/webp",
 ]);
 
-const DEFAULT_PENDING_BACKGROUND_TASK_TIMEOUT_MS = 15 * 60 * 1000;
+// Long enough for a queued verification run (wait in queue + the run itself);
+// the timer only guards against a background task that never finishes.
+const DEFAULT_PENDING_BACKGROUND_TASK_TIMEOUT_MS = 60 * 60 * 1000;
 
 function buildSanitizedQueryOptions(
 	queryOptions: Parameters<typeof query>[0],
