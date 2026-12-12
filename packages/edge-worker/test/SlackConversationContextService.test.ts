@@ -161,6 +161,46 @@ describe("SlackConversationContextService", () => {
 		);
 	});
 
+	it("preserves a GitHub issue link embedded in the attachment title ahead of unrelated body references", async () => {
+		const result = await service().capture({
+			teamId: "T1",
+			channelId: "C1",
+			threadTs: "1.000",
+			kickoffTs: "1.000",
+			threadPermalink: "https://workspace.slack.com/archives/C1/p1",
+			token: "xoxb-secret",
+			messages: [
+				{
+					ts: "1.000",
+					text: "",
+					bot_profile: { name: "GitHub" },
+					attachments: [
+						{
+							footer: "GitHub",
+							title:
+								"<https://github.com/example/payroll/issues/941|#941 [Support #170] Display Leave name>",
+							text: "Support ticket <https://github.com/example/payroll/pull/170|#170> — app_bug reported from payroll.",
+							fallback: "Issue opened by support bot",
+						},
+					],
+				},
+			],
+		});
+		expect(result.manifest.messages[0].links).toEqual([
+			{
+				label: "#941 [Support #170] Display Leave name",
+				url: "https://github.com/example/payroll/issues/941",
+			},
+		]);
+		expect(await readFile(result.transcriptPath, "utf8")).toBe(
+			"Slack thread: https://workspace.slack.com/archives/C1/p1\n\n" +
+				"[1.000] GitHub\n\n[Attachment from GitHub]\n" +
+				"<https://github.com/example/payroll/issues/941|#941 [Support #170] Display Leave name>\n" +
+				"Support ticket <https://github.com/example/payroll/pull/170|#170> — app_bug reported from payroll.\n" +
+				"Link: #941 [Support #170] Display Leave name — https://github.com/example/payroll/issues/941\n\n",
+		);
+	});
+
 	it("preserves the root and newest 199 messages and explicitly records message and text truncation", async () => {
 		const messages = Array.from({ length: 205 }, (_, index) => ({
 			user: `U${index}`,
