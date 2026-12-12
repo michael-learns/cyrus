@@ -10,6 +10,7 @@ This changelog documents internal development changes, refactors, tooling update
 
 ### Fixed
 
+- Omit the Agent SDK fallback option when it matches the primary model, avoiding an immediate session startup error with a pinned model. ([#17](https://github.com/michael-learns/cyrus/pull/17))
 - Updated the synthetic Slack F1 backend to accept the same URL-encoded external-upload requests used by the production Slack transport.
 
 ## [0.2.68] - 2026-08-05
