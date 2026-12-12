@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Sessions can read extra host folders listed in `additionalReadableDirectories` in `config.json` (for example `["~/.claude/scripts"]`), such as shared scripts kept outside the worktree. ([#22](https://github.com/michael-learns/cyrus/pull/22))
 - Linear and Slack sessions can use skills from Claude Code plugins installed on the host. List the plugins in `claudePluginSkills` in `config.json` (for example `["mattpocock-skills", "pstack"]`). ([#21](https://github.com/michael-learns/cyrus/pull/21))
 
 ### Changed

@@ -763,6 +763,12 @@
 				"type": "string"
 			}
 		},
+		"additionalReadableDirectories": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
 		"linearMcpConfigs": {
 			"type": "array",
 			"items": {

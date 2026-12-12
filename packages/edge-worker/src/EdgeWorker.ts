@@ -430,6 +430,9 @@ export class EdgeWorker extends EventEmitter {
 			slackMcpConfigs: resolveList(config.slackMcpConfigs),
 			linearMcpConfigs: resolveList(config.linearMcpConfigs),
 			githubMcpConfigs: resolveList(config.githubMcpConfigs),
+			additionalReadableDirectories: resolveList(
+				config.additionalReadableDirectories,
+			),
 			databaseConnections: config.databaseConnections?.map((connection) => ({
 				...connection,
 				ssh: {
@@ -1307,7 +1310,10 @@ export class EdgeWorker extends EventEmitter {
 						skills: [
 							...new Set([...managedSkills, ...claudePluginSkills.skillNames]),
 						],
-						readableDirectories: claudePluginSkills.pluginRoots,
+						readableDirectories: [
+							...claudePluginSkills.pluginRoots,
+							...(this.config.additionalReadableDirectories ?? []),
+						],
 					};
 				},
 				onWebhookStart: () => {
@@ -9591,6 +9597,7 @@ ${input.userComment}
 			allowedDirectories: [
 				...allowedDirectories,
 				...claudePluginSkills.pluginRoots,
+				...(this.config.additionalReadableDirectories ?? []),
 			],
 			disallowedTools,
 			resumeSessionId,
