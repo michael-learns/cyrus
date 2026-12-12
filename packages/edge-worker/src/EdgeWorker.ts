@@ -1290,6 +1290,7 @@ export class EdgeWorker extends EventEmitter {
 				getOperatorPolicy: () => this.config.slackAppendPrompt,
 				getSandboxSettings: () => this.sdkSandboxSettings ?? undefined,
 				getEgressCaCertPath: () => this.egressCaCertPath ?? undefined,
+				resolveGitHubToken: () => this.resolveGitHubTokenValue(),
 				resolveSkillsConfig: async ({ repository, repositoryPaths }) => {
 					const plugins = await this.skillsPluginResolver.resolve();
 					const skills = await this.skillsPluginResolver.discoverSkillNames(
